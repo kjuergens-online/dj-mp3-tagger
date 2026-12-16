@@ -48,32 +48,54 @@ jobs:
           name: DJ-MP3-Tagger-Windows
           path: dist/DJ-MP3-Tagger-Windows.exe
 
-  mac:
+  mac-intel:
+    runs-on: macos-15-intel
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-14         # Apple Silicon (M1–M4) – macos-14 hat meist mehr freie Rechner als macos-15
-            arch: AppleSilicon
-          - os: macos-15-intel   # Intel-Macs
-            arch: Intel
-    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r requirements.txt pyinstaller
       - run: pyinstaller --noconfirm --windowed --name "DJ MP3 Tagger" --osx-bundle-identifier de.djkevinchristens.mp3tagger run.py
-      - run: cd dist && ditto -c -k --keepParent "DJ MP3 Tagger.app" "DJ-MP3-Tagger-Mac-${{ matrix.arch }}.zip"
+      - run: cd dist && ditto -c -k --keepParent "DJ MP3 Tagger.app" "DJ-MP3-Tagger-Mac-Intel.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: DJ-MP3-Tagger-Mac-${{ matrix.arch }}
-          path: dist/DJ-MP3-Tagger-Mac-${{ matrix.arch }}.zip
+          name: DJ-MP3-Tagger-Mac-Intel
+          path: dist/DJ-MP3-Tagger-Mac-Intel.zip
+
+  # Apple Silicon (M1–M4): Universal-Build (arm64 + x86_64) auf einem Intel-Rechner,
+  # weil GitHub oft keine Apple-Silicon-Rechner frei hat. Läuft nativ auf M-Chips.
+  mac-applesilicon:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Universal-Python von python.org installieren
+        run: |
+          curl -fsSL -o py.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
+          sudo installer -pkg py.pkg -target /
+          PY=/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12
+          lipo -info "$PY"
+          $PY -m venv venv
+      - run: |
+          source venv/bin/activate
+          pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+          pyinstaller --noconfirm --windowed --target-arch universal2 --name "DJ MP3 Tagger" --osx-bundle-identifier de.djkevinchristens.mp3tagger run.py
+      - name: Prüfen, dass arm64 enthalten ist
+        run: |
+          lipo -info "dist/DJ MP3 Tagger.app/Contents/MacOS/DJ MP3 Tagger"
+          lipo -archs "dist/DJ MP3 Tagger.app/Contents/MacOS/DJ MP3 Tagger" | grep -q arm64
+          Q=$(find "dist/DJ MP3 Tagger.app" -name QtCore -type f | head -1); echo "$Q"; lipo -archs "$Q" | grep -q arm64
+      - run: cd dist && ditto -c -k --keepParent "DJ MP3 Tagger.app" "DJ-MP3-Tagger-Mac-AppleSilicon.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DJ-MP3-Tagger-Mac-AppleSilicon
+          path: dist/DJ-MP3-Tagger-Mac-AppleSilicon.zip
 
   release:
     # läuft auch, wenn ein Build fehlt (z. B. keine Apple-Silicon-Rechner frei bei GitHub)
-    needs: [version, windows, mac]
+    needs: [version, windows, mac-intel, mac-applesilicon]
     if: always() && needs.version.result == 'success' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
