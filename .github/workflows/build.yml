@@ -54,7 +54,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15         # Apple Silicon (M1–M4)
+          - os: macos-14         # Apple Silicon (M1–M4) – macos-14 hat meist mehr freie Rechner als macos-15
             arch: AppleSilicon
           - os: macos-15-intel   # Intel-Macs
             arch: Intel
