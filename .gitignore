@@ -1,0 +1,6 @@
+.venv/
+build/
+dist/
+__pycache__/
+*.spec
+DJ-MP3-Tagger-Daten/
