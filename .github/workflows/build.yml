@@ -1,27 +1,35 @@
-# Baut Windows-EXE und Mac-Apps.
-#  - bei jedem Push: Dateien unter "Actions" -> Artifacts
-#  - bei einem Tag wie v1.4.0: zusätzlich ein GitHub-Release -> das Programm bietet es als Update an
+# Baut Windows-EXE und Mac-Apps bei jedem Hochladen.
+# Ist die VERSION in djtagger/version.py neu (noch kein Release dazu), wird automatisch
+# ein GitHub-Release "v<VERSION>" mit allen Dateien veröffentlicht -> das Programm bietet es als Update an.
 name: Build
 
 on:
   push:
-    branches: ["**"]
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  check-version:
-    if: startsWith(github.ref, 'refs/tags/v')
+  version:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
     steps:
       - uses: actions/checkout@v4
-      - name: Tag muss zur VERSION in djtagger/version.py passen
+      - id: v
         run: |
-          V=$(python3 -c "import re;print(re.search(r'VERSION = \"(.+?)\"', open('djtagger/version.py').read()).group(1))")
-          test "v$V" = "${GITHUB_REF_NAME}" || (echo "Tag ${GITHUB_REF_NAME} passt nicht zu VERSION $V" && exit 1)
+          V=$(python3 -c "import re;print(re.search(r'^VERSION = \"(.+?)\"', open('djtagger/version.py').read(), re.M).group(1))")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"; echo "Release v$V gibt es schon – nur Testbuild."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"; echo "Neue Version v$V – wird veröffentlicht."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   windows:
     runs-on: windows-latest
@@ -60,8 +68,8 @@ jobs:
           path: dist/DJ-MP3-Tagger-Mac-${{ matrix.arch }}.zip
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [check-version, windows, mac]
+    needs: [version, windows, mac]
+    if: needs.version.outputs.new == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,9 +77,9 @@ jobs:
         with: { path: dist, merge-multiple: true }
       - name: Release mit Änderungen aus CHANGELOG.md veröffentlichen
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          V="${{ needs.version.outputs.version }}"
           awk -v v="## $V" '$0 ~ "^## " {p = ($0 == v)} p' CHANGELOG.md | tail -n +2 > notes.md || true
           [ -s notes.md ] || echo "Version $V" > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "DJ MP3 Tagger $V" --notes-file notes.md
+          gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "DJ MP3 Tagger $V" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

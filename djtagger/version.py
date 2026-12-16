@@ -1,9 +1,9 @@
 """Programmversion und Update-Quelle.
 
 Neue Version veröffentlichen:
-  1. VERSION hier erhöhen (z. B. "1.4.0")
-  2. committen und ein Tag setzen:  git tag v1.4.0  &&  git push --tags
-  3. GitHub baut Windows- und Mac-Version und veröffentlicht sie als Release.
+  1. VERSION hier erhöhen (z. B. "1.4.0") und in CHANGELOG.md einen Abschnitt "## 1.4.0" anlegen
+  2. hochladen (Push auf main)
+  3. GitHub baut Windows- und Mac-Version und veröffentlicht sie automatisch als Release v1.4.0.
   4. Das Programm meldet beim nächsten Start: „Update verfügbar“.
 """
 

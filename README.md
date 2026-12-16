@@ -108,8 +108,8 @@ Die Updates kommen aus den **Releases eines GitHub-Repositorys**. Die Update-Que
 
 1. In `djtagger/version.py` die `VERSION` erhöhen (z. B. `1.4.0`).
 2. In `CHANGELOG.md` einen Abschnitt `## 1.4.0` mit den Neuerungen anlegen. Er erscheint im Update-Fenster.
-3. Hochladen und ein Tag setzen: `git tag v1.4.0` und `git push --tags`.
-4. GitHub baut Windows- und Mac-Version (ca. 10 Minuten) und veröffentlicht sie als Release. Ab dann meldet jedes installierte Programm „Update verfügbar“.
+3. Hochladen (auf den Branch `main`).
+4. GitHub baut Windows- und Mac-Version (ca. 10 Minuten) und veröffentlicht sie automatisch als Release `v1.4.0`, weil es diese Version noch nicht gibt. Ab dann meldet jedes installierte Programm „Update verfügbar“. Ohne neue Versionsnummer wird nur zur Probe gebaut, aber nichts veröffentlicht.
 
 ## Alle Tags in der Übersicht
 
