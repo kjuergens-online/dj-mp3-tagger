@@ -1,6 +1,8 @@
 # Baut Windows-EXE und Mac-Apps bei jedem Hochladen.
 # Ist die VERSION in djtagger/version.py neu (noch kein Release dazu), wird automatisch
 # ein GitHub-Release "v<VERSION>" mit allen Dateien veröffentlicht -> das Programm bietet es als Update an.
+# Fehlt beim Release eine Datei (z. B. Mac Apple Silicon), wird sie beim nächsten Lauf nachgereicht
+# (oder auf GitHub unter Actions -> Build -> "Run workflow").
 name: Build
 
 on:
@@ -47,7 +49,9 @@ jobs:
           path: dist/DJ-MP3-Tagger-Windows.exe
 
   mac:
+    timeout-minutes: 45
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: macos-15         # Apple Silicon (M1–M4)
@@ -68,18 +72,28 @@ jobs:
           path: dist/DJ-MP3-Tagger-Mac-${{ matrix.arch }}.zip
 
   release:
+    # läuft auch, wenn ein Build fehlt (z. B. keine Apple-Silicon-Rechner frei bei GitHub)
     needs: [version, windows, mac]
-    if: needs.version.outputs.new == 'true'
+    if: always() && needs.version.result == 'success' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
-      - name: Release mit Änderungen aus CHANGELOG.md veröffentlichen
+      - name: Release veröffentlichen bzw. fehlende Dateien nachreichen
         run: |
           V="${{ needs.version.outputs.version }}"
-          awk -v v="## $V" '$0 ~ "^## " {p = ($0 == v)} p' CHANGELOG.md | tail -n +2 > notes.md || true
-          [ -s notes.md ] || echo "Version $V" > notes.md
-          gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "DJ MP3 Tagger $V" --notes-file notes.md
+          ls -la dist
+          if gh release view "v$V" >/dev/null 2>&1; then
+            have=$(gh release view "v$V" --json assets --jq '.assets[].name')
+            for f in dist/*; do
+              n=$(basename "$f")
+              if ! echo "$have" | grep -qx "$n"; then echo "Reiche nach: $n"; gh release upload "v$V" "$f"; fi
+            done
+          else
+            awk -v v="## $V" '$0 ~ "^## " {p = ($0 == v)} p' CHANGELOG.md | tail -n +2 > notes.md || true
+            [ -s notes.md ] || echo "Version $V" > notes.md
+            gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "DJ MP3 Tagger $V" --notes-file notes.md
+          fi
         env:
           GH_TOKEN: ${{ github.token }}

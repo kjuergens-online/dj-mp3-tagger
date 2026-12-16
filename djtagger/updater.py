@@ -48,8 +48,11 @@ def latest_release(repo: str) -> dict | None:
     with urllib.request.urlopen(req, timeout=15, context=_SSL) as r:
         rel = json.loads(r.read().decode("utf-8"))
     key, ext = asset_keyword()
-    asset = next((a for a in rel.get("assets", [])
-                  if key.lower() in a["name"].lower() and a["name"].lower().endswith(ext)), None)
+    assets = rel.get("assets", [])
+    pick = lambda k: next((a for a in assets if k.lower() in a["name"].lower() and a["name"].lower().endswith(ext)), None)
+    asset = pick(key)
+    if asset is None and key == "Mac-AppleSilicon":
+        asset = pick("Mac-Intel")   # läuft auf M1–M4 über Rosetta, bis die Apple-Silicon-Datei da ist
     return {"version": rel.get("tag_name", "").lstrip("vV"), "notes": rel.get("body") or "",
             "name": rel.get("name") or rel.get("tag_name", ""), "page": rel.get("html_url", ""),
             "url": asset["browser_download_url"] if asset else "", "size": asset["size"] if asset else 0,
